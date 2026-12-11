@@ -7,7 +7,7 @@ from flask import Flask, jsonify
 import config
 import data_source
 import rules
-from fitur import buat_fitur, isi_selisih_suhu_tanah
+from fitur import buat_fitur
 from predictor import Predictor
 
 app = Flask(__name__)
@@ -17,20 +17,16 @@ predictor = Predictor()
 
 WIB = ZoneInfo("Asia/Jakarta")
 
-
-def _sekarang_wib() -> pd.Timestamp:
-    return pd.Timestamp(datetime.now(WIB).replace(tzinfo=None))
-
-
-def _bulatkan(val):
-    return None if pd.isna(val) else round(float(val), 2)
-
-
 @app.after_request
 def tambah_cors(resp):
     resp.headers["Access-Control-Allow-Origin"] = "*"
     return resp
 
+def _sekarang_wib() -> pd.Timestamp:
+    return pd.Timestamp(datetime.now(WIB).replace(tzinfo=None))
+
+def _bulatkan(val):
+    return None if pd.isna(val) else round(float(val), 2)
 
 def proses_node(node_id: str) -> dict:
     df = data_source.ambil_data_terakhir(node_id)
@@ -41,9 +37,7 @@ def proses_node(node_id: str) -> dict:
             "pesan": f"Butuh minimal {config.MIN_BARIS_RIWAYAT} baris, saat ini baru {len(df)}.",
         }
 
-    # Hitung fitur dulu baru imputasi selisih suhu tanah agar nilai node2 tidak tertimpa NaN
     df = buat_fitur(df)
-    df = isi_selisih_suhu_tanah(df, config.MEDIAN_SELISIH_SUHU_TANAH)
     terakhir = df.iloc[[-1]]
     t = terakhir.iloc[0]
 
@@ -62,7 +56,6 @@ def proses_node(node_id: str) -> dict:
         "prediksi_sm10_1jam": predictor.prediksi_sm10(terakhir),
         "klaster": predictor.klaster(terakhir),
         "anomali": anomali,
-        "diimputasi": bool(t["diimputasi"]),
         "kran_on": kran_baru,
         "alerts": rules.buat_alerts(df, anomali, waktu_acuan, kran_baru),
     }
@@ -94,4 +87,4 @@ def prediksi_satu_node(node_id: str):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5001, debug=True)

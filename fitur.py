@@ -1,18 +1,35 @@
 import numpy as np
 import pandas as pd
 
-# Placeholder sementara sebelum notebook training selesai.
-# Nanti salin fungsi buat_fitur() dan isi_selisih_suhu_tanah() dari notebook ke sini.
+# fitur disamakan dengan notebook training
 
+ALIAS_NOTEBOOK = {
+    "suhu_udara": "ta",
+    "rh_udara": "rh",
+    "suhu_tanah_10": "ts10",
+    "suhu_tanah_30": "ts30",
+    "sm_10": "sm10",
+    "sm_30": "sm30",
+    "sm_50": "sm50",
+}
 
 def buat_fitur(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
-    df["log_lux"] = np.log1p(df["lux"].clip(lower=0))
-    df["jam"] = df["waktu"].dt.hour
-    for i in range(1, 7):
-        df[f"sm_10_lag{i}"] = df["sm_10"].shift(i)
-    return df
+    for asli, alias in ALIAS_NOTEBOOK.items():
+        df[alias] = df[asli]
 
+    # K-Means & Isolation Forest: ta, rh, lux_log
+    df["lux_log"] = np.log1p(df["lux"].clip(lower=0))
+
+    # Random Forest (prediksi perubahan sm10 1 jam ke depan)
+    df["sm10_lag1"] = df["sm10"].shift(1)
+    df["sm10_lag3"] = df["sm10"].shift(3)
+    df["sm10_lag6"] = df["sm10"].shift(6)
+    df["delta_1jam"] = df["sm10"] - df["sm10"].shift(6)
+    jam = df["waktu"].dt.hour + df["waktu"].dt.minute / 60
+    df["jam_sin"] = np.sin(2 * np.pi * jam / 24)
+    df["jam_cos"] = np.cos(2 * np.pi * jam / 24)
+    return df
 
 def isi_selisih_suhu_tanah(df: pd.DataFrame, median: float) -> pd.DataFrame:
     df = df.copy()

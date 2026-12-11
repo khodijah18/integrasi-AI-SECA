@@ -35,7 +35,8 @@ class Predictor:
         X = baris[kolom]
         if X.isna().any(axis=None):
             return None
-        return round(float(self.model_sm10.predict(X)[0]), 2)
+        delta = float(self.model_sm10.predict(X)[0])
+        return round(float(baris["sm10"].iloc[0]) + delta, 2)
 
     def klaster(self, baris: pd.DataFrame):
         if self.kmeans is None:
